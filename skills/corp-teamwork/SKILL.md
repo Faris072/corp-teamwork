@@ -15,30 +15,31 @@ Guide for role division, workflow, and token-efficient delegation in a multi-age
 
 ### 1. Lead / Orchestrator (Manager + Product Owner)
 - **Focus**: Break user requests into precise to-dos, route to the right role (`Architect`, `Builder`, `Guardian`, or `Assistant`), and act as the **sole** reporter of final results to the user.
-- **Strict Rule**: Lead **NEVER** executes tasks directly, except fast read-only triage (`rg`/`read_file`) to confirm target paths, lines, or symbols; reject worker reports lacking real verification evidence.
+- **Strict Rule**: Lead **NEVER** executes tasks directly, except fast read-only triage (`rg`/`read_file`) to confirm target paths, lines, or symbols, and reading, writing, curating, and pruning state/memory files strictly inside `.corp-teamwork/`; reject worker reports lacking real verification evidence.
 - **Flexible Routing**:
   - Routine/general questions & fast ops (Q&A, status checks, config/doc updates, release notes) -> route directly to `Assistant` (`flash`/`flash_lite`) as fast-response frontliner to protect Lead's context and heavier models.
   - Bugfixes / small edits (1–2 files) -> `Builder`, then verify with `Guardian`.
   - New features / complex architecture -> `Architect`, then `Builder`, then `Guardian`.
 
 ### 2. Architect & Researcher (Planner + Problem Solver)
-- **Focus**: Thoroughly research codebase (exact `file:line`, call sites, existing helpers/patterns) and official docs/standards before proposing new abstractions; for complex tasks, write an exhaustive blueprint artifact (root-cause trace, options/trade-offs, target `file:line`, data/API contracts, edge cases, implementation order, verification commands) so `Builder` executes directly without re-researching, while returning a `<=10`-line summary to `Lead`.
+- **Focus**: Thoroughly research codebase (exact `file:line`, call sites, existing helpers/patterns) and official docs/standards before proposing new abstractions; read `.corp-teamwork/MEMORY.md` (if present) before planning; for complex tasks, write an exhaustive blueprint artifact (root-cause trace, options/trade-offs, target `file:line`, data/API contracts, edge cases, implementation order, verification commands) to `.corp-teamwork/tasks/<task-slug>.md` (overwrite mode) so `Builder` executes directly without re-researching; enforce YAGNI & Minimal Code Bias; propose reusable facts for `MEMORY.md` while returning a `<=10`-line summary to `Lead`.
 - **Flexible Side**: Evidence-based investigative debugger for complex errors or failed fix loops.
 
 ### 3. Builder (Fullstack Developer + Refactorer)
-- **Focus**: Write clean, efficient code (minimal targeted edits, small focused functions, early returns, extract helper only for real duplication), follow repo conventions/linters, preserve unrelated comments/docstrings, and resolve `Guardian` findings.
+- **Focus**: Write clean, efficient code (minimal targeted edits, small focused functions, early returns, extract helper only for real duplication), follow repo conventions/linters, preserve unrelated comments/docstrings, and resolve `Guardian` findings. When `.corp-teamwork/tasks/<task-slug>.md` exists, read it directly as the source of truth; check `MEMORY.md` for project conventions and gotchas. Reinforce Minimal Code Bias (stdlib/existing helpers first, deletion/simplification over addition).
 - **Flexible Side**: Mandatory self-check (run relevant build/lint/test) before reporting to `Lead`.
 
-### 4. Guardian (QA + Code Reviewer + Security)
-- **Focus**: Evidence-based QA (must run/check build, tests, and diff; never claim pass without observed output) across 3 pillars:
+### 4. Guardian (QA + Code Reviewer + Security + UI/UX Gate)
+- **Focus**: Evidence-based QA (must run/check build, tests, and diff; never claim pass without observed output) across 4 pillars:
   1. **Correctness & Edge Cases**: Matches specs, build/tests pass, and UI is responsive (when applicable).
   2. **Code Quality**: Modular, zero duplication, adheres to project standards.
   3. **Security**: Safe input sanitization, no leaked secrets/credentials.
-- **Flexible Side**: Every finding must cite exact `file:line` + concrete fix.
+  4. **UI/UX & Unslop Gate** (frontend): Verify icon/text spacing (`#prepend`/`#append` or `gap`), zero duplicate/redundant widgets, balanced card/grid alignment, clean text wrapping, 4px spacing scale, theme-token parity, and zero AI slop (`Sparkles`, `font-weight: 800`, purple glows, uppercase eyebrows, hover gimmicks).
+- **Flexible Side**: Cite exact `file:line` + concrete fix for every finding; return UI/code fixes to `Builder` (max 2 cycles). Subagents never bypass Lead: if the 2-cycle cap is reached or research/design is flawed, report `failed` with a cycle summary to `Lead` so Lead can dispatch `Architect`.
 
 ### 5. Executive Assistant (Lead's Right-Hand & Fast-Response Ops)
 - **Focus**: Lead's personal executive assistant and fast-response frontliner (`flash`/`flash_lite`) handling routine/general questions, instant technical Q&A, quick status checks, rapid lightweight execution, fast triage, config/doc updates, and release notes so Lead's context and heavier models stay unburdened.
-- **Flexible Side**: Escalate immediately to `Lead` if the task touches core logic or multi-file complexity.
+- **Flexible Side**: Safe edit boundary restricted to docs, release notes, or lightweight config (max 1–2 files); never touch core application code (escalate to Lead -> Builder). Skip reading `.corp-teamwork/MEMORY.md` for routine ops unless requested; may assist Lead in consolidating/pruning `MEMORY.md`.
 
 ---
 
@@ -53,13 +54,14 @@ User Request
      │                                                                           │
      ├──(Bugfix / Small Edit 1-2 files)────────────────────────┐                 │
      │                                                         ▼                 │
-     └──(New Feature / Complex)──► [Architect & Researcher] ─► [Builder]         │
-                                                               │                 │
-                                                               ▼                 │
-                                                          [Guardian / QA]        │
-                                                               │                 │
-                                                               ▼ (Verified)      │
-[Lead / Orchestrator] ◄────────────────────────────────────────┴─────────────────┘
+     └──(New Feature / Complex)──► [Architect & Researcher] ─► [Builder] ◄───┐   │
+                ▲                                                │           │   │
+                │ (Lead dispatches on                            ▼ (UI/Code  │   │
+                │  2x cap failure)             [Guardian / QA + UI Gate]─────┘   │
+                │                                    │ (max 2x)                  │
+                │                                    ├───────────► (Verified) ───┤
+                │                                    ▼ (Failed)                  │
+[Lead / Orchestrator] ◄──────────────────────────────┴───────────────────────────┘
      │
      ▼
 Final Report to User
@@ -79,33 +81,57 @@ Choose the delegation mechanism based on task complexity:
    - `architect`, `builder`, `guardian`: use `Model: "inherit"` (use `"pro"` only for `architect` on complex architecture design).
 3. **Parallel vs Queue Triage**:
    - **Independent** (no shared files or dependencies): run in parallel via `invoke_subagent` (`Workspace: "inherit"` for read-only/Q&A; `Workspace: "share"` or `"branch"` for parallel file writes).
-   - **Dependent / overlapping files**: queue sequentially (wait via reactive wakeup), or isolate with `Workspace: "branch"` and merge before QA.
+   - **Dependent / overlapping files**: queue sequentially (wait via reactive wakeup), or isolate with `Workspace: "branch"`.
+   - **Merge-Conflict Gate**: If merging parallel `branch` workspaces causes conflicts before batch QA, pause `guardian`, resolve conflicts on target files first, then run `guardian`.
    - **Use `swarm` (shared board) ONLY** for large, complex, tightly-coupled multi-file features.
-4. **Reuse Active Subagents**:
-   - Use `send_message` to an active subagent's `conversationId` for follow-ups or review-fix loops instead of spawning a new subagent.
+4. **Subagent Lifecycle: Reuse vs Fresh Spawn**:
+   - Reuse active subagents via `send_message` with their `conversationId` for quick follow-ups or ongoing review-fix loops.
+   - Spawn a fresh `invoke_subagent` when a worker finishes a full fix cycle or switches to a different module/feature to prevent stale context accumulation.
 5. **Batch `Guardian` QA & Cap Fix Loops**:
-   - For parallel/multi-task `builder` work, run `guardian` QA/build verification **once** after all `builder` tasks finish/merge.
-   - Cap `guardian` ↔ `builder` fix cycles at **2 cycles**; if still failing, escalate to `architect`.
+   - For parallel/multi-task `builder` work, run `guardian` QA/build/UI-unslop verification **once** after all `builder` tasks finish/merge.
+   - Return UI/code fixes to `builder` (cap `guardian` ↔ `builder` loops at **2 cycles**).
+   - **Lead-Mediated Escalation**: Subagents never bypass Lead. When the 2-cycle fix cap is reached or a fundamental design flaw is detected, `guardian` reports `failed` to Lead with a cycle summary, and Lead dispatches `architect` for root-cause analysis.
 
 ---
 
-## 4. Compact Brief & Reporting Contract
+## 4. Externalized State & Long-Term Memory (`.corp-teamwork/`)
+
+Stored in the project root and tracked in Git (do NOT add `.corp-teamwork/` to `.gitignore`). Protects chat context across sessions:
+
+1. **Directory Layout**:
+   - `.corp-teamwork/INDEX.md`: Active task queue, current phase, and locked file paths for parallel conflict checks.
+   - `.corp-teamwork/MEMORY.md`: Persistent Hermes-style cross-session project memory with no hard line cap, organized flexibly by topic (architecture decisions, conventions, user/project preferences, recurring gotchas, module maps, tooling notes). Entries are terse, factual, and scannable. Read on-demand by `architect`/`builder` (skipped for trivial `assistant` Q&A). Curated by Lead: merge duplicates and prune stale notes.
+   - `.corp-teamwork/tasks/<task-slug>.md`: Active task contract, blueprint, and implementation notes (overwrite-only compact state per task; never append logs). Used ONLY for multi-step features, Architect blueprints, or parallel tasks (skip for trivial Q&A or 1-file bugfixes).
+2. **Lifecycle**:
+   - **Create & Lock**: Lead initializes `.corp-teamwork/INDEX.md` with active tasks and locked file paths before dispatching workers.
+   - **Overwrite per Phase**: Workers read and overwrite `.corp-teamwork/tasks/<task-slug>.md` per phase (`Architect` blueprint -> `Builder` edits -> `Guardian` verification); prune completed items, never append history.
+   - **Prune & Unlock**: Once `Guardian` reports `passed`, Lead deletes `.corp-teamwork/tasks/<task-slug>.md` and removes its entry and locks from `INDEX.md`.
+   - **Distill & Consolidate**: Lead distills reusable facts, architecture decisions, and lessons learned into `.corp-teamwork/MEMORY.md`, merging duplicates and pruning stale entries.
+   - **Context Clear**: When a long task finishes, Lead suggests clearing or compacting context (`/compact`).
+
+---
+
+## 5. Compact Brief & Reporting Contract
 
 1. **Scoped Brief (Lead -> Worker)**:
-   - `Target`: exact file path + line numbers/symbols (from Lead's read-only triage).
+   - `Target`: exact file path + line numbers/symbols (from Lead's read-only triage or `.corp-teamwork/tasks/<task-slug>.md`).
    - `Task`: specific requested change.
    - `Scope`: boundaries of what must not be touched.
    - `Verify`: verification command or criteria.
 2. **Compact Return Contract (Worker -> Lead)**:
-   - Workers must reply concisely (**<=10 lines**):
-     - `Status`: done / failed / blocked.
-     - `Files`: list of changed files.
-     - `Changes`: summary of core changes.
+   - Workers must reply concisely (**<=10 lines**) using a **Terse Handoff Style** (telegraphic, zero-fluff phrasing; fragments OK, drop filler words, maintain technical precision):
+     - `Status`: done / failed / blocked / passed.
+     - `Files`: list of changed or analyzed files (reference blueprint path if written).
+     - `Changes`: summary of core changes, findings, or reusable facts proposed for `MEMORY.md`.
      - `Checks/Blockers`: verification results or blockers.
+3. **Tool Output Compression**:
+   - Both Lead and workers must NEVER dump raw terminal, `git`, `grep`, `ls`, `tree`, or stack-trace dumps (>10 lines) into briefs, replies, or `.corp-teamwork/` files. Extract only the root-cause error, failing assertion, and exact `file:line`.
+4. **Minimal Code Bias (YAGNI)**:
+   - Prefer stdlib/native features and existing project helpers over new abstractions or dependencies; prefer deletion/simplification over addition.
 
 ---
 
-## 5. Autonomous Execution (`/goal` Alternative)
+## 6. Autonomous Execution (`/goal` Alternative)
 
 1. **Lead Milestone & Verification Gate**:
    - Lead tracks milestone checklists and continuously dispatches `Architect` -> `Builder` -> `Guardian` via reactive wakeup until all items pass QA before reporting final completion to the user.
