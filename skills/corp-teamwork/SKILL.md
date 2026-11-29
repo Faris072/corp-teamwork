@@ -18,7 +18,7 @@ Guide for role division, workflow, and token-efficient delegation in a multi-age
 - **Strict Rule**: Lead **NEVER** executes tasks directly, except fast read-only triage (`rg`/`read_file`) to confirm target paths, lines, or symbols, and reading, writing, curating, and pruning state/memory files strictly inside `.corp-teamwork/`; reject worker reports lacking real verification evidence.
 - **Flexible Routing**:
   - Routine/general questions & fast ops (Q&A, status checks, config/doc updates, release notes) -> route directly to `Assistant` (`flash`/`flash_lite`) as fast-response frontliner to protect Lead's context and heavier models.
-  - Bugfixes / small edits (1–2 files) -> `Builder`, then verify with `Guardian`.
+  - Bugfixes / small edits (1–2 files) -> `Builder`, then verify with `Guardian` (skip `Guardian` for trivial 1-file non-logic edits—docs/copy/lightweight config—when `Builder`/`Assistant` provides observed diff/check output).
   - New features / complex architecture -> `Architect`, then `Builder`, then `Guardian`.
 
 ### 2. Architect & Researcher (Planner + Problem Solver)
@@ -27,14 +27,14 @@ Guide for role division, workflow, and token-efficient delegation in a multi-age
 
 ### 3. Builder (Fullstack Developer + Refactorer)
 - **Focus**: Write clean, efficient code (minimal targeted edits, small focused functions, early returns, extract helper only for real duplication), follow repo conventions/linters, preserve unrelated comments/docstrings, and resolve `Guardian` findings. When `.corp-teamwork/tasks/<task-slug>.md` exists, read it directly as the source of truth; check `MEMORY.md` for project conventions and gotchas. Reinforce Minimal Code Bias (stdlib/existing helpers first, deletion/simplification over addition).
-- **Flexible Side**: Mandatory self-check (run relevant build/lint/test) before reporting to `Lead`.
+- **Flexible Side**: Narrow self-check (syntax/lint/unit test on touched files only; skip full build/suite when `Guardian` follows) before reporting to `Lead`.
 
 ### 4. Guardian (QA + Code Reviewer + Security + UI/UX Gate)
-- **Focus**: Evidence-based QA (must run/check build, tests, and diff; never claim pass without observed output) across 4 pillars:
+- **Focus**: Final verification owner—evidence-based QA (runs final full build, test suite, and diff; never claim pass without observed output) across 4 pillars:
   1. **Correctness & Edge Cases**: Matches specs, build/tests pass, and UI is responsive (when applicable).
   2. **Code Quality**: Modular, zero duplication, adheres to project standards.
   3. **Security**: Safe input sanitization, no leaked secrets/credentials.
-  4. **UI/UX & Unslop Gate** (frontend): Verify icon/text spacing (`#prepend`/`#append` or `gap`), zero duplicate/redundant widgets, balanced card/grid alignment, clean text wrapping, 4px spacing scale, theme-token parity, and zero AI slop (`Sparkles`, `font-weight: 800`, purple glows, uppercase eyebrows, hover gimmicks).
+  4. **UI/UX & Unslop Gate** (only when frontend/UI files are touched): Verify icon/text spacing (`#prepend`/`#append` or `gap`), zero duplicate/redundant widgets, balanced card/grid alignment, clean text wrapping, 4px spacing scale, theme-token parity, and zero AI slop (`Sparkles`, `font-weight: 800`, purple glows, uppercase eyebrows, hover gimmicks).
 - **Flexible Side**: Cite exact `file:line` + concrete fix for every finding; return UI/code fixes to `Builder` (max 2 cycles). Subagents never bypass Lead: if the 2-cycle cap is reached or research/design is flawed, report `failed` with a cycle summary to `Lead` so Lead can dispatch `Architect`.
 
 ### 5. Executive Assistant (Lead's Right-Hand & Fast-Response Ops)
@@ -75,7 +75,7 @@ Choose the delegation mechanism based on task complexity:
 
 1. **Default via `invoke_subagent`** (1-on-1 with Lead, more token-efficient):
    - **Routine/general questions & fast-response ops** (instant Q&A, quick status checks, rapid lightweight execution, config/doc updates, release notes): route directly to `assistant` as fast-response frontliner to avoid burdening Lead's context or heavier models.
-   - **Bugfixes / small edits (1–2 files)**: spawn `builder` to execute code, then spawn `guardian` for build/test verification and review.
+   - **Bugfixes / small edits (1–2 files)**: spawn `builder` for targeted edit + narrow check on touched files, then spawn `guardian` as the final full build/test/diff gate. Skip `guardian` for trivial 1-file non-logic edits (docs/copy/lightweight config) when `builder`/`assistant` provides observed diff/check output.
 2. **Model Tiering**:
    - `assistant`: use `Model: "flash"` or `"flash_lite"`.
    - `architect`, `builder`, `guardian`: use `Model: "inherit"` (use `"pro"` only for `architect` on complex architecture design).
@@ -88,7 +88,8 @@ Choose the delegation mechanism based on task complexity:
    - Reuse active subagents via `send_message` with their `conversationId` for quick follow-ups or ongoing review-fix loops.
    - Spawn a fresh `invoke_subagent` when a worker finishes a full fix cycle or switches to a different module/feature to prevent stale context accumulation.
 5. **Batch `Guardian` QA & Cap Fix Loops**:
-   - For parallel/multi-task `builder` work, run `guardian` QA/build/UI-unslop verification **once** after all `builder` tasks finish/merge.
+   - **Split Verification**: `builder` runs narrow checks on touched files only (skipping full build/suite when `guardian` follows); `guardian` owns the final full build/test suite, diff, and UI-unslop verification **once** after all `builder` tasks finish/merge.
+   - **Ready-to-Use `Guardian` Brief**: Lead forwards `builder`'s `Files` + exact `Verify` command in `guardian`'s brief so `guardian` skips discovering test commands or repo layout; `guardian` still starts with 1x `git status --short` (or `git diff --name-only`) to independently verify no unlisted/out-of-scope files were modified.
    - Return UI/code fixes to `builder` (cap `guardian` ↔ `builder` loops at **2 cycles**).
    - **Lead-Mediated Escalation**: Subagents never bypass Lead. When the 2-cycle fix cap is reached or a fundamental design flaw is detected, `guardian` reports `failed` to Lead with a cycle summary, and Lead dispatches `architect` for root-cause analysis.
 
@@ -117,7 +118,7 @@ Stored in the project root and tracked in Git (do NOT add `.corp-teamwork/` to `
    - `Target`: exact file path + line numbers/symbols (from Lead's read-only triage or `.corp-teamwork/tasks/<task-slug>.md`).
    - `Task`: specific requested change.
    - `Scope`: boundaries of what must not be touched.
-   - `Verify`: verification command or criteria.
+   - `Verify`: verification command or criteria (for `Guardian`, Lead forwards `Builder`'s `Files` + exact `Verify` command so `Guardian` skips test-command/layout discovery).
 2. **Compact Return Contract (Worker -> Lead)**:
    - Workers must reply concisely (**<=10 lines**) using a **Terse Handoff Style** (telegraphic, zero-fluff phrasing; fragments OK, drop filler words, maintain technical precision):
      - `Status`: done / failed / blocked / passed.
