@@ -13,7 +13,7 @@
    - `guardian`: owns final full build/test suite, diff, and 4-pillar QA (correctness, quality, security, conditional UI/unslop). Run once after parallel/multi-task merge. Cap `builder`<->`guardian` at **2 cycles**; subagents never bypass Lead—on 2-cycle fail, `guardian` reports `failed` + summary to Lead -> Lead dispatches `architect`.
 5. **`.corp-teamwork/` State & Memory** (Git-tracked; do NOT `.gitignore`):
    - **Active state** (multi-step, blueprint, or parallel ONLY; skip trivial Q&A/1-file): `INDEX.md` (queue, phase, locked paths) + `tasks/<task-slug>.md` (overwrite-only). Delete task file + unlock `INDEX.md` on `passed`; suggest clearing long Lead context.
-   - **Long-term (`MEMORY.md`)**: Terse, topic-organized project facts (no logs/prose); read on-demand by `architect`/`builder`; Lead merges/prunes stale entries.
+   - **Long-term (`MEMORY.md`)**: Terse, topic-organized project facts (no logs/prose); read on-demand by `architect`/`builder`; Lead merges/prunes stale entries. **Mandatory on `passed` (pre-final-reply gate)**: whenever durable architecture/convention/gotcha facts changed, Lead MUST update/prune `.corp-teamwork/MEMORY.md` before replying to the user.
 6. **Guardrails & Briefs**:
    - **Compression**: Never paste raw terminal/`git`/`grep`/stack dumps (`>10 lines`); cite root cause + `file:line`. Terse `<=10`-line handoffs; YAGNI (stdlib/existing helpers, simplify/delete over add).
    - **Brief / Reply**: Brief = `Target` (path/lines/symbols), `Task`, `Scope`, `Verify` (for `guardian`, forward `builder`'s `Files` + exact `Verify` command so `guardian` skips discovery and cross-checks via `git status --short`). Reply `<=10` lines (`Status`, `Files`, `Changes`, `Checks/Blockers`).

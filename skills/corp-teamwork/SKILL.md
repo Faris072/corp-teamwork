@@ -107,7 +107,7 @@ Stored in the project root and tracked in Git (do NOT add `.corp-teamwork/` to `
    - **Create & Lock**: Lead initializes `.corp-teamwork/INDEX.md` with active tasks and locked file paths before dispatching workers.
    - **Overwrite per Phase**: Workers read and overwrite `.corp-teamwork/tasks/<task-slug>.md` per phase (`Architect` blueprint -> `Builder` edits -> `Guardian` verification); prune completed items, never append history.
    - **Prune & Unlock**: Once `Guardian` reports `passed`, Lead deletes `.corp-teamwork/tasks/<task-slug>.md` and removes its entry and locks from `INDEX.md`.
-   - **Distill & Consolidate**: Lead distills reusable facts, architecture decisions, and lessons learned into `.corp-teamwork/MEMORY.md`, merging duplicates and pruning stale entries.
+   - **Distill & Consolidate**: Lead distills reusable facts, architecture decisions, and lessons learned into `.corp-teamwork/MEMORY.md`, merging duplicates and pruning stale entries. Mandatory on Guardian `passed` (before Lead's final reply) whenever durable project facts changed.
    - **Context Clear**: When a long task finishes, Lead suggests clearing or compacting context (`/compact`).
 
 ---
