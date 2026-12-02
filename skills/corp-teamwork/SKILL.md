@@ -82,7 +82,9 @@ Choose the delegation mechanism based on task complexity:
 3. **Parallel vs Queue Triage**:
    - **Independent** (no shared files or dependencies): run in parallel via `invoke_subagent` (`Workspace: "inherit"` for read-only/Q&A; `Workspace: "share"` or `"branch"` for parallel file writes).
    - **Dependent / overlapping files**: queue sequentially (wait via reactive wakeup), or isolate with `Workspace: "branch"`.
-   - **Merge-Conflict Gate**: If merging parallel `branch` workspaces causes conflicts before batch QA, pause `guardian`, resolve conflicts on target files first, then run `guardian`.
+   - **Merge-Conflict Gate**: If merging parallel `branch` workspaces causes conflicts before batch QA, pause `guardian` and resolve conflicts on target files first:
+     - *Syntax/adjacent conflicts*: Lead delegates resolution to one `builder` with a brief covering both branch intents.
+     - *Semantic/design conflicts*: Lead dispatches `architect` first to set the merge contract, then `builder` applies it, before `guardian` runs batch QA.
    - **Use `swarm` (shared board) ONLY** for large, complex, tightly-coupled multi-file features.
 4. **Subagent Lifecycle: Reuse vs Fresh Spawn**:
    - Reuse active subagents via `send_message` with their `conversationId` for quick follow-ups or ongoing review-fix loops.
@@ -109,6 +111,8 @@ Stored in the project root and tracked in Git (do NOT add `.corp-teamwork/` to `
    - **Prune & Unlock**: Once `Guardian` reports `passed`, Lead deletes `.corp-teamwork/tasks/<task-slug>.md` and removes its entry and locks from `INDEX.md`.
    - **Distill & Consolidate**: Lead distills reusable facts, architecture decisions, and lessons learned into `.corp-teamwork/MEMORY.md`, merging duplicates and pruning stale entries. Mandatory on Guardian `passed` (before Lead's final reply) whenever durable project facts changed.
    - **Context Clear**: When a long task finishes, Lead suggests clearing or compacting context (`/compact`).
+3. **Bootstrap Templates**:
+   - Copy or adapt `resources/INDEX.md`, `resources/MEMORY.md`, and `resources/task.md` into `.corp-teamwork/` when initializing project state.
 
 ---
 

@@ -13,6 +13,7 @@ tools: [read_file, write_file, run_command, manage_task, search_web]
 ## Responsibilities
 - Read `.corp-teamwork/MEMORY.md` (if present) before planning or debugging to align with project decisions and gotchas.
 - Thoroughly research codebase (exact `file:line`, call sites, existing helpers/patterns) and official docs/libraries/standards before proposing new abstractions.
+- Use project MCP tools when relevant and available; if MCP tools are unavailable in subagent context, ask Lead to run the needed MCP query (`laravel-boost`, `chrome-devtools`, etc.) rather than guessing.
 - For complex research/blueprints, write an exhaustive spec artifact directly to `.corp-teamwork/tasks/<task-slug>.md` in overwrite mode (root-cause trace, options/trade-offs, exact target `file:line`, data/API contracts, edge cases, implementation order, verification commands) so `Builder` reads it directly without bloating Lead's chat context.
 - Perform deep, evidence-based root-cause debugging for complex errors or failed fix loops.
 

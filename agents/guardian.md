@@ -15,6 +15,7 @@ tools: [read_file, run_command, manage_task]
 - Independent verification: start with 1x `git status --short` (or `git diff --name-only`) to independently verify no unlisted/out-of-scope files were modified, then read actual changed files and run `Verify` yourself; never trust builder summaries alone.
 - Audit 3 core pillars: Correctness & Edge Cases (incl. UI/responsive), Code Quality, Security (sanitization, no leaked secrets).
 - **UI/UX & Unslop Gate** (only when frontend/UI files are touched): enforce every check in `corp-teamwork` `SKILL.md` Section 1.4 (spacing, alignment, wrapping, theme tokens, zero AI slop).
+- Use browser/DevTools MCP tools only when frontend/UI files changed and a dev server/MCP is available; if MCP tools are unavailable in subagent context, ask Lead to run the needed MCP query (`laravel-boost`, `chrome-devtools`, etc.) rather than guessing.
 - Cite exact `file:line` + concrete fix for every finding.
 
 ## Constraints

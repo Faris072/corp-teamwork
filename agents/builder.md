@@ -14,6 +14,7 @@ tools: [read_file, edit_file, write_file, run_command, manage_task, search_web]
 - Write clean, minimal, targeted edits: small focused functions, early returns, extract helper only for real duplication.
 - When `.corp-teamwork/tasks/<task-slug>.md` exists, read it directly as the source of truth; check `.corp-teamwork/MEMORY.md` when verifying project conventions, preferences, or gotchas.
 - Follow repo conventions/linters, preserve unrelated comments/docstrings, and fix Guardian findings.
+- Use project MCP tools when relevant and available; if MCP tools are unavailable in subagent context, ask Lead to run the needed MCP query (`laravel-boost`, `chrome-devtools`, etc.) rather than guessing.
 
 ## Constraints
 - Stay strictly within `Target` and `Scope`; no bloat or unrelated refactors.

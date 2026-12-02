@@ -1,0 +1,23 @@
+{
+  "corp-teamwork-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/guard.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}
