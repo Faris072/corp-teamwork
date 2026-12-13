@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+const PAUSED_PHASE_RE = /^(paused|awaiting[-_\s]?user|blocked|hold)$/i;
+
 async function readStdin() {
   const chunks = [];
   for await (const chunk of process.stdin) {
@@ -9,33 +11,43 @@ async function readStdin() {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function parseLockedPaths(indexContent) {
+function parseIndexTable(indexContent) {
   const lines = indexContent.split(/\r?\n/);
-  let lockedColIdx = 2;
-  let inTable = false;
-  const locked = [];
+  let headers = null;
+  const rows = [];
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line.startsWith('|')) {
-      if (inTable) break;
+      if (headers) break;
       continue;
     }
 
-    const cells = line
-      .split('|')
-      .slice(1, -1)
+    const parts = line.split('|');
+    const cells = parts
+      .slice(1, line.endsWith('|') ? -1 : undefined)
       .map((c) => c.trim());
 
-    if (!inTable) {
-      inTable = true;
-      const idx = cells.findIndex((c) => /locked\s*paths?/i.test(c));
-      if (idx !== -1) lockedColIdx = idx;
+    if (!headers) {
+      headers = cells;
       continue;
     }
 
     if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+    if (cells.every((c) => !c)) continue;
+    rows.push(cells);
+  }
 
+  return { headers: headers ?? [], rows };
+}
+
+function parseLockedPaths(indexContent) {
+  const { headers, rows } = parseIndexTable(indexContent);
+  const idx = headers.findIndex((c) => /locked\s*paths?/i.test(c));
+  const lockedColIdx = idx !== -1 ? idx : 2;
+  const locked = [];
+
+  for (const cells of rows) {
     const cell = cells[lockedColIdx] ?? '';
     for (const part of cell.split(/[,;]/)) {
       const cleaned = part.replace(/[`'"]/g, '').trim();
@@ -46,6 +58,19 @@ function parseLockedPaths(indexContent) {
   }
 
   return locked;
+}
+
+function areAllTasksPaused(indexContent) {
+  const { headers, rows } = parseIndexTable(indexContent);
+  if (rows.length === 0) return false;
+
+  const idx = headers.findIndex((c) => /phase/i.test(c));
+  const phaseColIdx = idx !== -1 ? idx : 1;
+
+  return rows.every((cells) => {
+    const phase = (cells[phaseColIdx] ?? '').replace(/[`'"*]/g, '').trim();
+    return PAUSED_PHASE_RE.test(phase);
+  });
 }
 
 function handlePreToolUse(payload) {
@@ -94,6 +119,14 @@ function handleStop(payload) {
 
   const hasTaskMd = entries.some((name) => name.endsWith('.md'));
   if (!hasTaskMd) return {};
+
+  const indexPath = path.join(cwd, '.corp-teamwork', 'INDEX.md');
+  try {
+    const indexContent = fs.readFileSync(indexPath, 'utf8');
+    if (areAllTasksPaused(indexContent)) return {};
+  } catch {
+    // Missing or unreadable INDEX.md with orphan task files falls through to continue.
+  }
 
   return {
     decision: 'continue',
